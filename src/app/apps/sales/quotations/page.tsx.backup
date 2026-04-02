@@ -1,0 +1,410 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Home, Plus, Search, Filter, Trash2, Edit } from 'lucide-react';
+
+interface Customer {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+}
+
+interface QuotationLine {
+  id: number;
+  product_id: number;
+  product_name: string;
+  quantity: number;
+  unit: string;
+  unit_price: number;
+  discount: number;
+  taxes: number;
+  amount: number;
+}
+
+interface Quotation {
+  id: number;
+  name: string;
+  customer_id: number;
+  customer_name: string;
+  date: string;
+  expiration_date: string;
+  status: 'draft' | 'sent' | 'confirmed' | 'done';
+  total: number;
+}
+
+interface Product {
+  id: number;
+  sku: string;
+  name: string;
+  sale_price: string;
+  quantity: number;
+  unit: string;
+}
+
+export default function QuotationsApp() {
+  const [activeTab, setActiveTab] = useState('quotations');
+  const [loading, setLoading] = useState(true);
+  const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [showNewForm, setShowNewForm] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [productSearch, setProductSearch] = useState('');
+  const [showProductSuggestions, setShowProductSuggestions] = useState(false);
+
+  // Filter products for suggestions
+  const filteredProducts = products.filter(p => 
+    productSearch.length > 0 && 
+    (p.name.toLowerCase().includes(productSearch.toLowerCase()) ||
+     p.sku.toLowerCase().includes(productSearch.toLowerCase()))
+  ).slice(0, 10);
+
+  // Fetch data from APIs
+  useEffect(() => {
+    // Fetch products from inventory API
+    const fetchProducts = async () => {
+      try {
+        const response = await fetch('/api/inventory?page=1&limit=200');
+        const result = await response.json();
+        if (result.success) {
+          setProducts(result.data.products);
+        }
+      } catch (error) {
+        console.error('Error fetching products:', error);
+      }
+    };
+
+    // Sample quotations
+    const sampleQuotations: Quotation[] = [
+      {
+        id: 1,
+        name: 'QT-2026-001',
+        customer_id: 1,
+        customer_name: 'PT Batari Energy',
+        date: '2026-03-17',
+        expiration_date: '2026-04-17',
+        status: 'draft',
+        total: 45000000,
+      },
+      {
+        id: 2,
+        name: 'QT-2026-002',
+        customer_id: 2,
+        customer_name: 'CV Mitra Sejahtera',
+        date: '2026-03-16',
+        expiration_date: '2026-04-16',
+        status: 'sent',
+        total: 28500000,
+      },
+      {
+        id: 3,
+        name: 'QT-2026-003',
+        customer_id: 3,
+        customer_name: 'PT Industri Jaya',
+        date: '2026-03-15',
+        expiration_date: '2026-04-15',
+        status: 'confirmed',
+        total: 67200000,
+      },
+    ];
+
+    // Sample customers
+    const sampleCustomers: Customer[] = [
+      { id: 1, name: 'PT Batari Energy', email: 'info@batari.com', phone: '+62 21 1234567', address: 'Jakarta' },
+      { id: 2, name: 'CV Mitra Sejahtera', email: 'contact@mitra.com', phone: '+62 21 2345678', address: 'Bandung' },
+      { id: 3, name: 'PT Industri Jaya', email: 'sales@industri.com', phone: '+62 21 3456789', address: 'Surabaya' },
+    ];
+
+    setQuotations(sampleQuotations);
+    setCustomers(sampleCustomers);
+    fetchProducts();
+    setLoading(false);
+  }, []);
+
+  const getStatusColor = (status: string) => {
+    switch(status) {
+      case 'draft': return 'bg-gray-100 text-gray-800';
+      case 'sent': return 'bg-blue-100 text-blue-800';
+      case 'confirmed': return 'bg-green-100 text-green-800';
+      case 'done': return 'bg-purple-100 text-purple-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch(status) {
+      case 'draft': return '📝 Draft';
+      case 'sent': return '📤 Sent';
+      case 'confirmed': return '✅ Confirmed';
+      case 'done': return '✔️ Done';
+      default: return status;
+    }
+  };
+
+  return (
+    <div className="min-h-screen" style={{ backgroundColor: '#f1f5f9' }}>
+      {/* Top Bar */}
+      <header className="bg-white border-b-2 border-gray-300 sticky top-0 z-10">
+        <div className="max-w-7xl mx-auto px-6 py-4">
+          <div className="flex items-center gap-4">
+            <Link href="/" className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+              <Home className="h-6 w-6" style={{ color: '#0f172a' }} />
+            </Link>
+            <div>
+              <h1 className="text-3xl font-extrabold" style={{ color: '#0f172a' }}>📄 Quotations</h1>
+              <p className="text-sm font-bold" style={{ color: '#334155' }}>Create and manage quotations</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="p-8">
+        <div className="max-w-7xl mx-auto">
+          {/* Menu Tabs - Odoo Style */}
+          <div className="mb-6">
+            <div className="border-b-2 border-gray-300">
+              <nav className="-mb-px flex space-x-6 overflow-x-auto whitespace-nowrap pb-2">
+                <button 
+                  onClick={() => setActiveTab('quotations')}
+                  className={`border-b-2 py-3 px-4 text-sm font-bold transition-colors flex-shrink-0 ${
+                    activeTab === 'quotations' 
+                      ? 'border-blue-600 bg-blue-50' 
+                      : 'border-transparent hover:border-gray-300 hover:bg-gray-50'
+                  }`}
+                  style={{ color: activeTab === 'quotations' ? '#2563eb' : '#64748b' }}
+                >
+                  Quotations
+                </button>
+                <button 
+                  onClick={() => setActiveTab('customers')}
+                  className={`border-b-2 py-3 px-4 text-sm font-bold transition-colors flex-shrink-0 ${
+                    activeTab === 'customers' 
+                      ? 'border-blue-600 bg-blue-50' 
+                      : 'border-transparent hover:border-gray-300 hover:bg-gray-50'
+                  }`}
+                  style={{ color: activeTab === 'customers' ? '#2563eb' : '#64748b' }}
+                >
+                  Customers
+                </button>
+                <button 
+                  onClick={() => setActiveTab('products')}
+                  className={`border-b-2 py-3 px-4 text-sm font-bold transition-colors flex-shrink-0 ${
+                    activeTab === 'products' 
+                      ? 'border-blue-600 bg-blue-50' 
+                      : 'border-transparent hover:border-gray-300 hover:bg-gray-50'
+                  }`}
+                  style={{ color: activeTab === 'products' ? '#2563eb' : '#64748b' }}
+                >
+                  Products
+                </button>
+                <button 
+                  onClick={() => setActiveTab('reporting')}
+                  className={`border-b-2 py-3 px-4 text-sm font-bold transition-colors flex-shrink-0 ${
+                    activeTab === 'reporting' 
+                      ? 'border-blue-600 bg-blue-50' 
+                      : 'border-transparent hover:border-gray-300 hover:bg-gray-50'
+                  }`}
+                  style={{ color: activeTab === 'reporting' ? '#2563eb' : '#64748b' }}
+                >
+                  Reporting
+                </button>
+              </nav>
+            </div>
+          </div>
+
+          {/* QUOTATIONS TAB */}
+          {activeTab === 'quotations' && (
+            <div>
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-extrabold" style={{ color: '#0f172a' }}>Quotations</h2>
+                <Link 
+                  href="/apps/sales/quotations/new"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors font-bold"
+                >
+                  <Plus className="h-5 w-5" />
+                  New Quotation
+                </Link>
+              </div>
+              
+              {/* Filters */}
+              <Card className="shadow-sm bg-white mb-6" style={{ backgroundColor: '#ffffff' }}>
+                <CardContent className="py-4">
+                  <div className="flex flex-wrap gap-4 items-end">
+                    <div className="flex-1 min-w-[200px]">
+                      <label className="block text-sm font-bold mb-2" style={{ color: '#0f172a' }}>
+                        <Search className="inline h-4 w-4 mr-1" />
+                        Search
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Search by quotation number or customer..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full border-2 border-gray-300 rounded-md px-3 py-2 font-bold"
+                        style={{ color: '#0f172a' }}
+                      />
+                    </div>
+                    
+                    <div className="min-w-[150px]">
+                      <label className="block text-sm font-bold mb-2" style={{ color: '#0f172a' }}>
+                        <Filter className="inline h-4 w-4 mr-1" />
+                        Status
+                      </label>
+                      <select
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        className="border-2 border-gray-300 rounded-md px-3 py-2 font-bold min-w-[150px]"
+                        style={{ color: '#0f172a' }}
+                      >
+                        <option value="">All Status</option>
+                        <option value="draft">Draft</option>
+                        <option value="sent">Sent</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="done">Done</option>
+                      </select>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Quotations List */}
+              <Card className="shadow-sm bg-white" style={{ backgroundColor: '#ffffff' }}>
+                <CardHeader>
+                  <CardTitle className="font-extrabold" style={{ color: '#0f172a' }}>📋 Quotations List</CardTitle>
+                  <CardDescription className="font-bold" style={{ color: '#334155' }}>
+                    {loading ? 'Loading...' : `${quotations.length} quotations found`}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {loading ? (
+                    <div className="flex items-center justify-center py-20">
+                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full">
+                        <thead>
+                          <tr className="border-b border-gray-200">
+                            <th className="text-left py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>Quotation</th>
+                            <th className="text-left py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>Customer</th>
+                            <th className="text-left py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>Date</th>
+                            <th className="text-left py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>Expiration</th>
+                            <th className="text-left py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>Total</th>
+                            <th className="text-left py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>Status</th>
+                            <th className="text-left py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {quotations.map((qt) => (
+                            <tr key={qt.id} className="border-b border-gray-100 hover:bg-slate-50 cursor-pointer">
+                              <td className="py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>{qt.name}</td>
+                              <td className="py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>{qt.customer_name}</td>
+                              <td className="py-3 px-4 text-sm font-bold" style={{ color: '#334155' }}>{qt.date}</td>
+                              <td className="py-3 px-4 text-sm font-bold" style={{ color: '#334155' }}>{qt.expiration_date}</td>
+                              <td className="py-3 px-4 text-sm font-extrabold" style={{ color: '#0f172a' }}>Rp {qt.total.toLocaleString('id-ID')}</td>
+                              <td className="py-3 px-4">
+                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${getStatusColor(qt.status)}`}>
+                                  {getStatusLabel(qt.status)}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="flex gap-2">
+                                  <button className="p-1 hover:bg-blue-50 rounded transition-colors" title="Edit">
+                                    <Edit className="h-4 w-4" style={{ color: '#2563eb' }} />
+                                  </button>
+                                  <button className="p-1 hover:bg-red-50 rounded transition-colors" title="Delete">
+                                    <Trash2 className="h-4 w-4" style={{ color: '#ef4444' }} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* CUSTOMERS TAB */}
+          {activeTab === 'customers' && (
+            <div>
+              <h2 className="text-2xl font-extrabold mb-6" style={{ color: '#0f172a' }}>Customers</h2>
+              <Card className="shadow-sm bg-white" style={{ backgroundColor: '#ffffff' }}>
+                <CardHeader>
+                  <CardTitle className="font-extrabold" style={{ color: '#0f172a' }}>👥 Customer Database</CardTitle>
+                  <CardDescription className="font-bold" style={{ color: '#334155' }}>
+                    {customers.length} customers
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-gray-200">
+                          <th className="text-left py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>Customer</th>
+                          <th className="text-left py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>Email</th>
+                          <th className="text-left py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>Phone</th>
+                          <th className="text-left py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>Address</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {customers.map((cust) => (
+                          <tr key={cust.id} className="border-b border-gray-100 hover:bg-slate-50 cursor-pointer">
+                            <td className="py-3 px-4 text-sm font-bold" style={{ color: '#0f172a' }}>{cust.name}</td>
+                            <td className="py-3 px-4 text-sm font-bold" style={{ color: '#334155' }}>{cust.email}</td>
+                            <td className="py-3 px-4 text-sm font-bold" style={{ color: '#334155' }}>{cust.phone}</td>
+                            <td className="py-3 px-4 text-sm font-bold" style={{ color: '#334155' }}>{cust.address}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* PRODUCTS TAB */}
+          {activeTab === 'products' && (
+            <div>
+              <h2 className="text-2xl font-extrabold mb-6" style={{ color: '#0f172a' }}>Products</h2>
+              <Card className="shadow-sm bg-white" style={{ backgroundColor: '#ffffff' }}>
+                <CardHeader>
+                  <CardTitle className="font-extrabold" style={{ color: '#0f172a' }}>🏷️ Product Catalog</CardTitle>
+                  <CardDescription className="font-bold" style={{ color: '#334155' }}>Products available for quotations</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="font-bold" style={{ color: '#334155' }}>Product catalog integrated with Inventory module.</p>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* REPORTING TAB */}
+          {activeTab === 'reporting' && (
+            <div>
+              <h2 className="text-2xl font-extrabold mb-6" style={{ color: '#0f172a' }}>Reporting</h2>
+              <Card className="shadow-sm bg-white" style={{ backgroundColor: '#ffffff' }}>
+                <CardHeader>
+                  <CardTitle className="font-extrabold" style={{ color: '#0f172a' }}>📊 Quotation Reports</CardTitle>
+                  <CardDescription className="font-bold" style={{ color: '#334155' }}>Analytics and statistics</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="font-bold" style={{ color: '#334155' }}>Reporting module coming soon.</p>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
